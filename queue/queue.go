@@ -7,14 +7,17 @@ type Job struct {
 }
 
 type Queue struct {
-	mu sync.Mutex
-	q []Job
+	mu    sync.Mutex
+	q     []Job
+	close bool
 }
 
 func (q *Queue) Enqueue(job Job) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.q = append(q.q, job)
+	if q.close == false {
+		q.q = append(q.q, job)
+	}
 }
 
 func (q *Queue) TryDequeue() (Job, bool) {
@@ -28,4 +31,10 @@ func (q *Queue) TryDequeue() (Job, bool) {
 	}
 
 	return Job{}, false
+}
+
+func (q *Queue) Close() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.close = true
 }

@@ -57,3 +57,48 @@ func TestQueueConcurrentDequeue(t *testing.T) {
 		t.Fatalf("dequeued job %q, want A", winner.job.ID)
 	}
 }
+
+func TestDrainOnClose(t *testing.T) {
+	var q Queue
+
+	q.Enqueue(Job{ID: "A"})
+	q.Enqueue(Job{ID: "B"})
+
+	q.Close()
+	q.Enqueue(Job{ID: "C"})
+
+	job1, _ := q.TryDequeue()
+	job2, _ := q.TryDequeue()
+	_, ok3 := q.TryDequeue()
+
+	if job1.ID != "A" || job2.ID != "B" || ok3 {
+		t.Fatalf("Drainage wrong")
+	}
+}
+
+func TestQueueConcurrentCloseAndEnqueue(t *testing.T) {
+	var q Queue
+	racingJob := Job{ID: "racing"}
+	done := make(chan struct{})
+
+	go func() {
+		q.Enqueue(racingJob)
+		close(done)
+	}()
+
+	q.Close()
+	<-done
+
+	q.Enqueue(Job{ID: "after close"})
+
+	job, ok := q.TryDequeue()
+	if ok {
+		if job != racingJob {
+			t.Fatalf("dequeued %+v, want only the job that raced with Close", job)
+		}
+		job, ok = q.TryDequeue()
+	}
+	if job != (Job{}) || ok {
+		t.Fatalf("dequeue = (%+v, %t), want (zero Job, false)", job, ok)
+	}
+}
