@@ -2,6 +2,18 @@
 
 Build a Go service that accepts jobs over HTTP and runs them in independently scalable workers. Each phase should end with a runnable demonstration and clear behavior that can be tested or explained in an interview.
 
+## In-memory milestone
+
+Ship a single-process Go service with HTTP job submission, an in-memory FIFO, a bounded worker pool, and graceful shutdown that drains accepted jobs. Verify HTTP submission through handler execution with an integration test. Run the Go tests and race detector in CI, build a container image, and document how to run the demo and verify a job was handled.
+
+The milestone is complete when those steps work from a clean checkout. Pending jobs are held in memory and can be lost if the process crashes.
+
+## Distributed portfolio release
+
+Complete the Redis Streams, API, and worker flow in Phase 2. Run the API and two independently running workers alongside Redis with Docker Compose. Verify HTTP submission through acknowledgment with an integration test. Reproduce a worker exit between delivery and acknowledgment, then show the pending job in Redis. Document the demo and the recovery behavior it supports.
+
+Automatic recovery, durable job history, and the later operational work remain follow-up phases.
+
 ## Phase 1 · In-memory queue and worker pool
 
 **Goal.** Learn to protect shared state, define FIFO behavior, and manage goroutine lifecycles using the Go standard library.
