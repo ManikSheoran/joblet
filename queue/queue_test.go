@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"testing/synctest"
+)
 
 func TestQueueFIFO(t *testing.T) {
 	var q Queue
@@ -101,4 +104,37 @@ func TestQueueConcurrentCloseAndEnqueue(t *testing.T) {
 	if job != (Job{}) || ok {
 		t.Fatalf("dequeue = (%+v, %t), want (zero Job, false)", job, ok)
 	}
+}
+
+func TestQueueCloseWakesWaitingConsumers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var q Queue
+
+		type result struct {
+			job Job
+			ok  bool
+		}
+		results := make(chan result, 2)
+
+		for range 2 {
+			go func() {
+				job, ok := q.Dequeue()
+				results <- result{job: job, ok: ok}
+			}()
+		}
+
+		synctest.Wait()
+		earlyResults := len(results)
+		q.Close()
+		if earlyResults != 0 {
+			t.Errorf("%d consumers returned before Close, want 0", earlyResults)
+		}
+
+		for range 2 {
+			got := <-results
+			if got.job != (Job{}) || got.ok {
+				t.Errorf("dequeue after Close = (%+v, %t), want (zero Job, false)", got.job, got.ok)
+			}
+		}
+	})
 }
