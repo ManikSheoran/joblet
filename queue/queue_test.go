@@ -138,3 +138,53 @@ func TestQueueCloseWakesWaitingConsumers(t *testing.T) {
 		}
 	})
 }
+
+func TestQueueEnqueueWakesWaitingConsumer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var q Queue
+
+		type result struct {
+			job Job
+			ok  bool
+		}
+		results := make(chan result, 2)
+
+		go func() {
+			job, ok := q.Dequeue()
+			results <- result{job: job, ok: ok}
+		}()
+
+		synctest.Wait()
+		earlyResults := len(results)
+		q.Enqueue(Job{ID: "A"})
+		if earlyResults != 0 {
+			t.Errorf("%d consumers returned before Close, want 0", earlyResults)
+		}
+
+		got := <-results
+		if got.job.ID != "A" || !got.ok {
+			t.Errorf("dequeue after Close = (%+v, %t), want (zero Job, false)", got.job, got.ok)
+		}
+	})
+}
+
+func TestQueueDequeueDrainsAfterClose(t *testing.T) {
+	var q Queue
+	jobs := []Job{{ID: "A"}, {ID: "B"}}
+	for _, job := range jobs {
+		q.Enqueue(job)
+	}
+
+	q.Close()
+	q.Enqueue(Job{ID: "C"})
+
+	for i, want := range jobs {
+		if got, ok := q.Dequeue(); got != want || !ok {
+			t.Fatalf("dequeue #%d after Close = (%+v, %t), want (%+v, true)", i+1, got, ok, want)
+		}
+	}
+
+	if got, ok := q.Dequeue(); got != (Job{}) || ok {
+		t.Fatalf("dequeue after draining = (%+v, %t), want (zero Job, false)", got, ok)
+	}
+}
